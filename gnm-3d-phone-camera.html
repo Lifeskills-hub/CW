@@ -1,0 +1,1524 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>GNM 3D Phone Camera</title>
+<style>
+  :root{
+    --bg:#eef1f4; --panel:#ffffff; --panel2:#f4f7f9; --ink:#14202a; --muted:#5b6b78;
+    --line:#d7e0e7; --accent:#0e7c86; --accent-ink:#ffffff; --accent-soft:#e0f2f3;
+    --warn-bg:#fff4e0; --warn-ink:#7a4d00; --warn-line:#ecc987;
+    --err-bg:#fdecea; --err-ink:#8c1d18; --err-line:#f0b8b3;
+    --ok-bg:#e6f4ea; --ok-ink:#14532d; --ok-line:#a9d6b5;
+    --stage:#101a22; --stage2:#1b2c3a; --radius:16px;
+    --shadow:0 10px 30px rgba(16,32,44,.10);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0c141b; --panel:#14212c; --panel2:#182936; --ink:#e8f0f5; --muted:#9db2c1;
+      --line:#26394a; --accent:#2bb3bf; --accent-ink:#06262b; --accent-soft:#12333a;
+      --warn-bg:#33270e; --warn-ink:#f5cf8a; --warn-line:#6b551f;
+      --err-bg:#381916; --err-ink:#f3b3ad; --err-line:#6e2b26;
+      --ok-bg:#12301d; --ok-ink:#a9dcbb; --ok-line:#245c38;
+      --stage:#0a1219; --stage2:#16242f;
+      --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  [hidden]{display:none !important}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+  header{max-width:760px}
+  h1{font-size:clamp(26px,5vw,38px);line-height:1.12;margin:0 0 8px;letter-spacing:-.02em}
+  h2{font-size:19px;margin:0;letter-spacing:-.01em}
+  p{margin:0 0 10px}
+  .lede{color:var(--muted);font-size:16.5px}
+  .facts{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px;padding:0;list-style:none}
+  .facts li{background:var(--accent-soft);color:var(--ink);border:1px solid var(--line);
+    border-radius:999px;padding:5px 12px;font-size:13.5px;font-weight:600}
+  .grid{display:grid;gap:18px;margin-top:20px}
+  @media(min-width:920px){
+    .grid{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:start}
+    .viewer-col{position:sticky;top:16px}
+  }
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:18px;margin-bottom:18px}
+  .step-head{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+  .step-num{flex:0 0 auto;width:30px;height:30px;border-radius:50%;background:var(--accent);
+    color:var(--accent-ink);font-weight:700;display:grid;place-items:center;font-size:15px}
+  .hint{color:var(--muted);font-size:14.5px}
+  .note{border:1px solid var(--warn-line);background:var(--warn-bg);color:var(--warn-ink);
+    border-radius:12px;padding:12px 14px;font-size:14.5px;margin:12px 0}
+  .note strong{color:inherit}
+  .note p:last-child{margin-bottom:0}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;
+    background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:1px 5px;word-break:break-all}
+
+  /* camera stage */
+  .stage{position:relative;border-radius:14px;overflow:hidden;background:var(--stage);
+    aspect-ratio:3/4;max-height:560px;width:100%;margin:14px 0 12px}
+  @media(min-width:920px){.stage{aspect-ratio:4/4.4}}
+  .stage video,.stage img.shot{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+  .stage video.mirrored{transform:scaleX(-1)}
+  .stage.live video{display:block}
+  .stage.shot-mode img.shot{display:block}
+  .stage-empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;
+    color:#b9cbd8;padding:24px;background:radial-gradient(120% 90% at 50% 20%,var(--stage2),var(--stage))}
+  .stage.live .stage-empty,.stage.shot-mode .stage-empty{display:none}
+  .stage-empty svg{width:52px;height:52px;opacity:.85;margin:0 auto 10px;display:block}
+  .oval{position:absolute;left:50%;top:46%;width:56%;aspect-ratio:3/4.1;transform:translate(-50%,-50%);
+    border:2px dashed rgba(255,255,255,.75);border-radius:50%;pointer-events:none;display:none}
+  .stage.live .oval{display:block}
+  .oval::after{content:"Face inside the oval";position:absolute;left:50%;bottom:-30px;transform:translateX(-50%);
+    white-space:nowrap;color:rgba(255,255,255,.9);font-size:13px;font-weight:600;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+  .stage-tag{position:absolute;top:10px;left:10px;background:rgba(8,16,22,.72);color:#eaf4f8;
+    font-size:12.5px;font-weight:600;border-radius:999px;padding:4px 11px;display:none}
+  .stage.shot-mode .stage-tag{display:block}
+
+  .btn-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+  button,label.file-btn{
+    appearance:none;border:1px solid var(--line);background:var(--panel2);color:var(--ink);
+    border-radius:12px;padding:11px 16px;font:inherit;font-size:15px;font-weight:600;cursor:pointer;
+    min-height:46px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center}
+  button:hover,label.file-btn:hover{border-color:var(--accent)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  button.big{flex:1 1 100%;font-size:16.5px;padding:14px 18px;border-radius:14px}
+  button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent)}
+  button svg,label.file-btn svg{width:19px;height:19px;flex:0 0 auto}
+  .file-input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+  .or{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13.5px;margin:16px 0 4px}
+  .or::before,.or::after{content:"";flex:1;border-top:1px solid var(--line)}
+
+  label.field{display:block;font-weight:600;font-size:14.5px;margin:14px 0 6px}
+  input[type="url"],input[type="text"]{
+    width:100%;font:15px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink);
+    background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-height:48px}
+  input[type="url"]:focus{outline:2px solid var(--accent);outline-offset:1px}
+
+  .status{border-radius:12px;padding:12px 14px;font-size:14.5px;margin-top:14px;display:none;border:1px solid var(--line)}
+  .status.show{display:block}
+  .status.info{background:var(--accent-soft)}
+  .status.ok{background:var(--ok-bg);color:var(--ok-ink);border-color:var(--ok-line)}
+  .status.err{background:var(--err-bg);color:var(--err-ink);border-color:var(--err-line)}
+  .status ul{margin:8px 0 0;padding-left:20px}
+  .status li{margin:3px 0}
+  .spinner{display:inline-block;width:16px;height:16px;border:2.5px solid currentColor;border-top-color:transparent;
+    border-radius:50%;vertical-align:-3px;margin-right:8px;animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion: reduce){.spinner{animation-duration:2.4s}}
+
+  /* viewer */
+  .viewer{position:relative;border-radius:14px;overflow:hidden;margin:14px 0 6px;
+    background:radial-gradient(120% 100% at 50% 15%,var(--stage2),var(--stage) 75%)}
+  .viewer canvas{display:block;width:100%;height:min(62vh,520px);min-height:340px;touch-action:none;cursor:grab}
+  .viewer canvas:active{cursor:grabbing}
+  .mesh-badge{position:absolute;top:10px;left:10px;max-width:calc(100% - 20px);
+    background:rgba(8,16,22,.78);color:#ffe1a8;font-size:13px;font-weight:700;
+    border:1px solid rgba(255,225,168,.45);border-radius:999px;padding:5px 12px}
+  .mesh-badge.gnm{color:#b7f0c9;border-color:rgba(183,240,201,.45)}
+  .viewer-hint{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);white-space:nowrap;
+    color:rgba(234,244,248,.85);font-size:12.5px;background:rgba(8,16,22,.55);
+    border-radius:999px;padding:3px 12px;pointer-events:none}
+  .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:14px 0 4px}
+  @media(min-width:560px){.stats{grid-template-columns:repeat(4,1fr)}}
+  .stat{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .stat b{display:block;font-size:18px;line-height:1.2;font-variant-numeric:tabular-nums}
+  .stat span{font-size:12.5px;color:var(--muted);font-weight:600}
+  .check-row{display:flex;align-items:flex-start;gap:10px;margin:12px 0;font-size:15px;cursor:pointer}
+  .check-row input{width:20px;height:20px;flex:0 0 auto;margin-top:2px;accent-color:var(--accent)}
+  .check-row span{color:var(--muted);font-size:14px;display:block}
+  .check-row b{font-weight:650}
+  .track-url{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13.5px;
+    word-break:break-all;background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+    padding:9px 12px;margin:8px 0 2px}
+  .live-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#d33;
+    margin-right:7px;vertical-align:1px;animation:pulse 1.2s ease-in-out infinite}
+  @keyframes pulse{50%{opacity:.35}}
+  @media (prefers-reduced-motion: reduce){.live-dot{animation:none}}
+  footer{color:var(--muted);font-size:14px;max-width:760px;margin-top:6px}
+  footer a{color:var(--accent);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Turn a selfie into a 3D head with Google GNM</h1>
+    <p class="lede">Take a photo with your phone, send it to a GNM backend running on your own
+      computer, and get back a fitted 3D head mesh you can rotate, zoom and download as an
+      <code>.obj</code> file.</p>
+    <ul class="facts">
+      <li>GNM = parametric human head model</li>
+      <li>Head &amp; face only — not objects or full bodies</li>
+      <li>Runs on your computer, not in this page</li>
+      <li>Live mode: true GNM movement capture at ~0.3–0.5 fps — not real-time</li>
+    </ul>
+    <div class="note" role="note">
+      <p><strong>How this works:</strong> Google's GNM (Generative aNthropometric Model) has no
+      JavaScript/browser build — its photo-fitting pipeline, GNM Prediction, is a Python program.
+      So this page is the phone front-end: it captures the photo and talks to a small Python
+      backend (<code>server.py</code>) that you run yourself. Nothing is faked in the browser,
+      and your photo is sent only to the backend address you enter below.</p>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div>
+      <!-- STEP 1 -->
+      <section class="card" aria-labelledby="step1">
+        <div class="step-head"><span class="step-num">1</span><h2 id="step1">Take a face photo</h2></div>
+        <p class="hint">Front-on, good light, whole face in frame, neutral expression works best.
+          Hair, glasses and hats are not part of the GNM head mesh.</p>
+
+        <div class="stage" id="stage">
+          <div class="stage-empty" id="stageEmpty">
+            <div>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/>
+                <circle cx="12" cy="14" r="3.6"/></svg>
+              <p style="margin:0">Your camera preview or photo will appear here.</p>
+            </div>
+          </div>
+          <video id="video" playsinline muted autoplay></video>
+          <img class="shot" id="shotImg" alt="Captured face photo" />
+          <div class="oval" aria-hidden="true"></div>
+          <span class="stage-tag" id="shotTag">Photo ready</span>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="primary" id="startCamBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="14" r="3.6"/></svg>
+            Start camera</button>
+          <button type="button" id="flipBtn" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 15a8 8 0 0 1-14 3l-2-2"/><path d="M20 3v5h-5M4 21v-5h5"/></svg>
+            Flip camera</button>
+          <button type="button" class="primary" id="captureBtn" disabled>Capture photo</button>
+          <button type="button" id="retakeBtn" hidden>Retake</button>
+        </div>
+
+        <div class="note" id="camNote" hidden></div>
+
+        <div class="or">or use your phone's camera app / a saved photo</div>
+        <div class="btn-row">
+          <button type="button" id="nativeCamBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><circle cx="12" cy="12" r="3.2"/></svg>
+            Phone camera app</button>
+          <input type="file" id="nativeCamInput" hidden accept="image/*" capture="user" />
+          <button type="button" id="uploadBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4L8 8"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+            Upload a photo</button>
+          <input type="file" id="uploadInput" hidden accept="image/*" />
+        </div>
+        <p class="hint" style="margin-top:12px">Live camera only works on a secure page
+          (<code>https://</code> or <code>localhost</code>). If you opened this page over plain
+          <code>http://192.168.x.x</code> on your home network, the browser will block the live
+          preview — use <strong>Phone camera app</strong> instead; it works either way.</p>
+        <p class="hint" id="photoInfo" aria-live="polite"></p>
+      </section>
+
+      <!-- STEP 2 -->
+      <section class="card" aria-labelledby="step2">
+        <div class="step-head"><span class="step-num">2</span><h2 id="step2">Send it to your GNM backend</h2></div>
+        <p class="hint">Start <code>server.py</code> on your computer first. The very first run
+          downloads the GNM Prediction checkpoints (about 1.9&nbsp;GB or more), so give it time
+          and a good connection; later fits are much quicker.</p>
+
+        <label class="field" for="backendUrl">Backend address</label>
+        <input type="url" id="backendUrl" inputmode="url" autocomplete="off" spellcheck="false"
+               value="/api/gnm/fit" aria-describedby="backendHelp" />
+        <p class="hint" id="backendHelp" style="margin-top:6px">Leave as <code>/api/gnm/fit</code>
+          if this page is served by the backend itself. Otherwise enter your computer's address on
+          your Wi-Fi, e.g. <code>http://192.168.1.10:8000/api/gnm/fit</code>. The address is
+          remembered on this device.</p>
+        <div class="note" id="mixedNote" hidden>
+          <p><strong>Mixed-content warning:</strong> this page was loaded over <code>https://</code>
+          but the backend address is <code>http://</code> — browsers block that combination.
+          Open this page from the backend over your local network instead, or serve the backend
+          over HTTPS.</p>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="primary big" id="fitBtn" disabled>Make 3D head with GNM</button>
+          <button type="button" id="cancelBtn" hidden>Cancel request</button>
+        </div>
+        <div class="status" id="fitStatus" role="status" aria-live="polite"></div>
+      </section>
+
+      <!-- STEP 3 / LIVE -->
+      <section class="card" aria-labelledby="stepLive">
+        <div class="step-head"><span class="step-num">3</span><h2 id="stepLive">Live GNM animation</h2></div>
+        <p class="hint">Point the camera at your face and move — turn, nod, smile, open your
+          mouth. Each frame is sent to your backend, fitted with the real GNM Prediction
+          pipeline, and the 3D head in the viewer morphs to match.</p>
+        <div class="note" role="note">
+          <p><strong>Honest speed:</strong> this is true GNM movement capture, but it is
+          <strong>not smooth real-time</strong>. GNM Prediction is Python-only and slow per
+          frame on CPU (the GMR regressor alone is roughly 2.5&nbsp;s/frame, plus ~0.3&nbsp;s
+          for face detection), so expect about <strong>0.3–0.5 frames per second</strong>
+          from the backend. This page smooths between those frames so the head morphs
+          continuously instead of jumping, but it cannot invent movement the backend
+          hasn't measured yet. Move slowly and hold each expression for a few seconds.</p>
+        </div>
+        <p class="hint">Live frames go to this address, derived from the backend address above:</p>
+        <div class="track-url" id="trackUrlDisplay">/api/gnm/track-frame</div>
+        <p class="hint" style="margin-top:8px">Privacy: live frames are sent only to that
+          backend address — your own computer. Nothing is saved by this page; frames exist
+          only in this tab while they are being fitted.</p>
+
+        <label class="check-row" for="identityLockChk">
+          <input type="checkbox" id="identityLockChk" checked />
+          <span style="color:var(--ink)"><b>Lock identity (head shape)</b>
+          <span>After the first frame, your fitted identity is sent back with every frame so
+          the head stays the same person and only expression and pose move. Unchecking
+          clears the lock and lets the shape be re-fitted each frame.</span></span>
+        </label>
+        <label class="check-row" for="smoothingChk">
+          <input type="checkbox" id="smoothingChk" checked />
+          <span style="color:var(--ink)"><b>Smooth between frames</b>
+          <span>Interpolate the mesh between backend frames so movement looks continuous.
+          Turn off to see each raw fitted frame exactly as it arrives.</span></span>
+        </label>
+        <p class="hint" id="identityLockInfo" aria-live="polite"></p>
+
+        <div class="btn-row">
+          <button type="button" class="primary big" id="startLiveBtn">Start live GNM animation</button>
+          <button type="button" id="stopLiveBtn" hidden>Stop live animation</button>
+        </div>
+        <div class="stats" id="liveStats" hidden>
+          <div class="stat"><b id="statFps">–</b><span>Measured fps</span></div>
+          <div class="stat"><b id="statMs">–</b><span>ms per frame</span></div>
+          <div class="stat"><b id="statFrames">0</b><span>Frames received</span></div>
+          <div class="stat"><b id="statState">–</b><span>Session</span></div>
+        </div>
+        <div class="status" id="liveStatus" role="status" aria-live="polite"></div>
+
+        <div class="or">no backend handy?</div>
+        <div class="btn-row">
+          <button type="button" id="simulateBtn">Simulate animation (demo, not GNM)</button>
+          <button type="button" id="recordBtn">Record viewer (.webm)</button>
+        </div>
+        <p class="hint" style="margin-top:10px">The simulation animates the placeholder head
+          procedurally through the same smoothing path so you can see how live mode behaves.
+          It is <strong>not</strong> GNM and does <strong>not</strong> use your camera.
+          Recording saves a video of the 3D viewer only.</p>
+      </section>
+    </div>
+
+    <!-- STEP 3 / VIEWER -->
+    <div class="viewer-col">
+      <section class="card" aria-labelledby="step3">
+        <div class="step-head"><span class="step-num">4</span><h2 id="step3">Your 3D head</h2></div>
+        <p class="hint">Drag to rotate, pinch or scroll to zoom. The mesh below starts as a
+          placeholder so you can test the controls before the backend is running. In live
+          mode this same viewer shows your animated GNM head.</p>
+
+        <div class="viewer">
+          <canvas id="glCanvas" aria-label="3D head viewer. Drag to rotate, pinch or scroll to zoom."></canvas>
+          <span class="mesh-badge" id="meshBadge">Demo placeholder — NOT a GNM result</span>
+          <span class="viewer-hint">Drag to rotate · pinch / scroll to zoom</span>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" id="spinBtn" aria-pressed="true">Auto-rotate</button>
+          <button type="button" id="wireBtn" aria-pressed="false">Wireframe</button>
+          <button type="button" id="resetViewBtn">Reset view</button>
+          <button type="button" id="demoBtn">Load demo placeholder</button>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="primary" id="downloadObjBtn">Download .obj</button>
+          <button type="button" id="downloadParamsBtn" disabled>Download parameters .json</button>
+        </div>
+
+        <div class="stats" id="stats" hidden>
+          <div class="stat"><b id="statVerts">–</b><span>Vertices</span></div>
+          <div class="stat"><b id="statFaces">–</b><span>Faces</span></div>
+          <div class="stat"><b id="statIdentity">–</b><span>Identity values</span></div>
+          <div class="stat"><b id="statExpression">–</b><span>Expression values</span></div>
+        </div>
+        <div class="status" id="viewerStatus" role="status" aria-live="polite"></div>
+      </section>
+    </div>
+  </div>
+
+  <footer>
+    <p>GNM is Google's open-source parametric head model (Apache 2.0):
+      <a href="https://github.com/google/GNM" target="_blank" rel="noopener">github.com/google/GNM</a>.
+      This page has no accounts and saves no photos — your image goes only to the backend
+      address you type above, and the fitted mesh exists only in this tab until you download it.</p>
+  </footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+var stage=$("stage"), video=$("video"), shotImg=$("shotImg"), shotTag=$("shotTag");
+var startCamBtn=$("startCamBtn"), flipBtn=$("flipBtn"), captureBtn=$("captureBtn"), retakeBtn=$("retakeBtn");
+var camNote=$("camNote"), photoInfo=$("photoInfo");
+var backendUrl=$("backendUrl"), mixedNote=$("mixedNote"), fitBtn=$("fitBtn"), cancelBtn=$("cancelBtn");
+var fitStatus=$("fitStatus"), viewerStatus=$("viewerStatus");
+
+var stream=null, facing="user", photoBlob=null, photoURL=null;
+var currentObjText=null, currentParams=null, currentIsDemo=true;
+var abortCtl=null, fitTimer=null;
+
+/* ---------- status helpers ---------- */
+function setStatus(el, kind, html){
+  el.className = "status show " + kind;
+  el.innerHTML = html;
+}
+function clearStatus(el){ el.className="status"; el.innerHTML=""; }
+function esc(s){
+  return String(s).replace(/[&<>"']/g, function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  });
+}
+
+/* ---------- backend URL persistence ---------- */
+try{
+  var saved = window.localStorage.getItem("gnm-backend-url");
+  if(saved) backendUrl.value = saved;
+}catch(e){ /* storage unavailable (private mode / sandbox) */ }
+function checkMixed(){
+  var v = backendUrl.value.trim();
+  mixedNote.hidden = !(location.protocol === "https:" && /^http:\/\//i.test(v));
+}
+backendUrl.addEventListener("input", function(){
+  checkMixed();
+  if(typeof updateTrackUrlDisplay === "function") updateTrackUrlDisplay();
+  try{ window.localStorage.setItem("gnm-backend-url", backendUrl.value.trim()); }catch(e){}
+});
+checkMixed();
+
+/* ---------- camera ---------- */
+function camError(msg){
+  camNote.hidden = false;
+  camNote.innerHTML = "<p><strong>Live camera unavailable.</strong> " + msg +
+    " Use <strong>Phone camera app</strong> or <strong>Upload a photo</strong> below instead.</p>";
+}
+if(!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+  camError("This page is not in a secure context (live camera needs <code>https://</code> or " +
+    "<code>localhost</code>; plain <code>http://192.168.x.x</code> is blocked by the browser).");
+  startCamBtn.disabled = true;
+}
+function stopStream(){
+  if(stream){ stream.getTracks().forEach(function(t){ t.stop(); }); stream=null; }
+}
+function startCamera(){
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    return Promise.reject(new Error("getUserMedia unavailable"));
+  }
+  stopStream();
+  startCamBtn.disabled = true;
+  startCamBtn.textContent = "Starting camera…";
+  return navigator.mediaDevices.getUserMedia({
+    video:{ facingMode:{ ideal:facing }, width:{ ideal:1600 }, height:{ ideal:1600 } },
+    audio:false
+  }).then(function(s){
+    stream = s;
+    video.srcObject = s;
+    video.classList.toggle("mirrored", facing === "user");
+    stage.classList.remove("shot-mode");
+    stage.classList.add("live");
+    camNote.hidden = true;
+    startCamBtn.disabled = false;
+    startCamBtn.textContent = "Restart camera";
+    flipBtn.disabled = false;
+    captureBtn.disabled = false;
+    retakeBtn.hidden = true;
+  }).catch(function(err){
+    startCamBtn.disabled = false;
+    startCamBtn.textContent = "Start camera";
+    var name = err && err.name ? err.name : "";
+    if(name === "NotAllowedError" || name === "SecurityError"){
+      camError("Camera permission was denied. Allow camera access in your browser settings, or");
+    }else if(name === "NotFoundError" || name === "OverconstrainedError"){
+      camError("No usable camera was found on this device.");
+    }else{
+      camError("The browser could not start the camera" + (name ? " (" + esc(name) + ")" : "") + ".");
+    }
+    throw err;
+  });
+}
+startCamBtn.addEventListener("click", startCamera);
+flipBtn.addEventListener("click", function(){
+  facing = (facing === "user") ? "environment" : "user";
+  startCamera();
+});
+
+/* ---------- photo handling (max ~1600px JPEG) ---------- */
+function setPhoto(blob, w, h, sourceLabel){
+  photoBlob = blob;
+  if(photoURL) URL.revokeObjectURL(photoURL);
+  photoURL = URL.createObjectURL(blob);
+  shotImg.src = photoURL;
+  stage.classList.remove("live");
+  stage.classList.add("shot-mode");
+  shotTag.textContent = "Photo ready · " + w + "×" + h;
+  retakeBtn.hidden = false;
+  captureBtn.disabled = true;
+  fitBtn.disabled = false;
+  photoInfo.textContent = sourceLabel + " — " + w + "×" + h + " JPEG, " +
+    Math.max(1, Math.round(blob.size/1024)) + " KB. Ready to send to your backend.";
+  clearStatus(fitStatus);
+}
+function canvasToPhoto(canvas, sourceLabel){
+  canvas.toBlob(function(blob){
+    if(!blob){ photoInfo.textContent = "Could not encode that photo as JPEG. Try another image."; return; }
+    setPhoto(blob, canvas.width, canvas.height, sourceLabel);
+  }, "image/jpeg", 0.9);
+}
+captureBtn.addEventListener("click", function(){
+  if(!stream || !video.videoWidth) return;
+  var scale = Math.min(1, 1600 / Math.max(video.videoWidth, video.videoHeight));
+  var canvas = document.createElement("canvas");
+  canvas.width = Math.round(video.videoWidth * scale);
+  canvas.height = Math.round(video.videoHeight * scale);
+  /* Capture un-mirrored (true orientation) even though the preview is mirrored. */
+  canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+  canvasToPhoto(canvas, "Captured from live camera");
+});
+retakeBtn.addEventListener("click", function(){
+  photoBlob = null;
+  fitBtn.disabled = true;
+  photoInfo.textContent = "";
+  retakeBtn.hidden = true;
+  stage.classList.remove("shot-mode");
+  if(stream){
+    stage.classList.add("live");
+    captureBtn.disabled = false;
+  }
+});
+
+function handleFile(file, sourceLabel){
+  if(!file) return;
+  if(file.type && file.type.indexOf("image/") !== 0){
+    photoInfo.textContent = "That file is not an image. Choose a JPEG or PNG photo.";
+    return;
+  }
+  function draw(source, sw, sh){
+    var scale = Math.min(1, 1600 / Math.max(sw, sh));
+    var canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(sw * scale));
+    canvas.height = Math.max(1, Math.round(sh * scale));
+    canvas.getContext("2d").drawImage(source, 0, 0, canvas.width, canvas.height);
+    canvasToPhoto(canvas, sourceLabel);
+  }
+  if(window.createImageBitmap){
+    createImageBitmap(file, { imageOrientation:"from-image" }).then(function(bmp){
+      draw(bmp, bmp.width, bmp.height);
+      if(bmp.close) bmp.close();
+    }).catch(function(){ loadViaImg(); });
+  }else{ loadViaImg(); }
+  function loadViaImg(){
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function(){
+      draw(img, img.naturalWidth, img.naturalHeight);
+      URL.revokeObjectURL(url);
+    };
+    img.onerror = function(){
+      URL.revokeObjectURL(url);
+      photoInfo.textContent = "Could not read that image. Try a JPEG or PNG photo.";
+    };
+    img.src = url;
+  }
+}
+$("nativeCamBtn").addEventListener("click", function(){ $("nativeCamInput").click(); });
+$("uploadBtn").addEventListener("click", function(){ $("uploadInput").click(); });
+$("nativeCamInput").addEventListener("change", function(e){
+  handleFile(e.target.files && e.target.files[0], "Photo from phone camera app");
+  e.target.value = "";
+});
+$("uploadInput").addEventListener("change", function(e){
+  handleFile(e.target.files && e.target.files[0], "Uploaded photo");
+  e.target.value = "";
+});
+
+/* ---------- send to backend ---------- */
+function networkChecklist(){
+  return "<p><strong>Could not reach the backend.</strong> Check:</p><ul>" +
+    "<li>Is <code>server.py</code> running on your computer, with no error in its terminal?</li>" +
+    "<li>Are the phone and computer on the same Wi-Fi network?</li>" +
+    "<li>Is the backend address above exactly right (IP address, port and <code>/api/gnm/fit</code>)?</li>" +
+    "<li>If this page is <code>https://</code> and the backend is <code>http://</code>, the browser " +
+    "blocks it as mixed content — open the page from the backend over your local network instead.</li>" +
+    "<li>Is a firewall on the computer blocking the port?</li></ul>";
+}
+fitBtn.addEventListener("click", function(){
+  if(!photoBlob) return;
+  var url = backendUrl.value.trim() || "/api/gnm/fit";
+  var form = new FormData();
+  form.append("image", photoBlob, "face.jpg");
+  abortCtl = ("AbortController" in window) ? new AbortController() : null;
+  fitBtn.disabled = true;
+  cancelBtn.hidden = false;
+  var started = Date.now();
+  function tick(){
+    var s = Math.round((Date.now() - started) / 1000);
+    setStatus(fitStatus, "info",
+      "<span class=\"spinner\" aria-hidden=\"true\"></span>Fitting your GNM head on the backend… " +
+      s + "s elapsed. A first-ever run also downloads ~1.9 GB+ of checkpoints, so it can take a while.");
+  }
+  tick();
+  fitTimer = setInterval(tick, 1000);
+
+  fetch(url, { method:"POST", body:form, signal: abortCtl ? abortCtl.signal : undefined })
+    .then(function(res){
+      return res.text().then(function(text){
+        var data = null;
+        try{ data = JSON.parse(text); }catch(e){}
+        if(!res.ok){
+          var detail = (data && (data.detail || data.error || data.message)) ||
+            (text ? text.slice(0, 400) : "");
+          throw { http:true, status:res.status, detail:detail };
+        }
+        if(!data || typeof data.obj !== "string" || !data.obj){
+          throw { http:true, status:res.status,
+            detail:"The backend replied, but the JSON had no \"obj\" mesh text. Check server.py's response format." };
+        }
+        return data;
+      });
+    })
+    .then(function(data){
+      loadMesh(data.obj, false, data);
+      setStatus(fitStatus, "ok",
+        "<strong>Done.</strong> Your GNM head is in the viewer — drag to rotate it, or download " +
+        "the <code>.obj</code> and parameter <code>.json</code> below.");
+    })
+    .catch(function(err){
+      if(err && err.name === "AbortError"){
+        setStatus(fitStatus, "info", "Request cancelled. Your photo is still here if you want to try again.");
+      }else if(err && err.http){
+        setStatus(fitStatus, "err",
+          "<strong>Backend error (HTTP " + esc(err.status) + ").</strong>" +
+          (err.detail ? " " + esc(typeof err.detail === "string" ? err.detail : JSON.stringify(err.detail)) : "") +
+          "<p style=\"margin:8px 0 0\">If it mentions no face found, retake the photo front-on in good " +
+          "light with your whole face in frame. The backend terminal usually shows the full error.</p>");
+      }else{
+        setStatus(fitStatus, "err", networkChecklist());
+      }
+    })
+    .finally(function(){
+      clearInterval(fitTimer);
+      fitBtn.disabled = !photoBlob;
+      cancelBtn.hidden = true;
+      abortCtl = null;
+    });
+});
+cancelBtn.addEventListener("click", function(){ if(abortCtl) abortCtl.abort(); });
+
+/* ================= 3D viewer (self-contained WebGL, no libraries) ================= */
+var canvas = $("glCanvas");
+var gl = canvas.getContext("webgl", { antialias:true, alpha:true }) ||
+         canvas.getContext("experimental-webgl");
+var meshBadge = $("meshBadge"), statsEl = $("stats");
+var spinBtn = $("spinBtn"), wireBtn = $("wireBtn");
+
+var view = { rotX:-0.08, rotY:0.5, dist:3.7, spin:true, wire:false, dragging:false };
+if(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+  view.spin = false;
+  spinBtn.setAttribute("aria-pressed", "false");
+}
+var glMesh = null; /* {posBuf, normBuf, idxBuf, idxCount, edgeBuf, edgeCount, useUint} */
+
+var VS = [
+  "attribute vec3 aPos; attribute vec3 aNorm;",
+  "uniform mat4 uMVP; uniform mat3 uNormMat;",
+  "varying vec3 vNorm; varying vec3 vPos;",
+  "void main(){ vNorm = uNormMat * aNorm; vPos = aPos;",
+  "  gl_Position = uMVP * vec4(aPos, 1.0); }"
+].join("\n");
+var FS = [
+  "precision mediump float;",
+  "uniform vec3 uColor; uniform float uWire;",
+  "varying vec3 vNorm; varying vec3 vPos;",
+  "void main(){",
+  "  if(uWire > 0.5){ gl_FragColor = vec4(uColor, 1.0); return; }",
+  "  vec3 n = normalize(vNorm);",
+  "  vec3 key = normalize(vec3(0.55, 0.75, 0.85));",
+  "  vec3 fill = normalize(vec3(-0.7, 0.15, 0.45));",
+  "  vec3 rim = normalize(vec3(-0.25, 0.45, -0.9));",
+  "  float d = max(dot(n, key), 0.0);",
+  "  float f = max(dot(n, fill), 0.0) * 0.35;",
+  "  float r = pow(max(dot(n, rim), 0.0), 2.0) * 0.45;",
+  "  vec3 viewDir = vec3(0.0, 0.0, 1.0);",
+  "  vec3 hv = normalize(key + viewDir);",
+  "  float spec = pow(max(dot(n, hv), 0.0), 42.0) * 0.28;",
+  "  vec3 col = uColor * (0.30 + 0.78 * d + f) + vec3(0.45, 0.75, 0.80) * r + vec3(spec);",
+  "  gl_FragColor = vec4(col, 1.0);",
+  "}"
+].join("\n");
+
+var prog = null, loc = {};
+function initGL(){
+  if(!gl) return false;
+  function shader(type, src){
+    var s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s);
+    if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)) return null;
+    return s;
+  }
+  var vs = shader(gl.VERTEX_SHADER, VS), fs = shader(gl.FRAGMENT_SHADER, FS);
+  if(!vs || !fs) return false;
+  prog = gl.createProgram();
+  gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
+  if(!gl.getProgramParameter(prog, gl.LINK_STATUS)) return false;
+  gl.useProgram(prog);
+  loc = {
+    aPos: gl.getAttribLocation(prog, "aPos"),
+    aNorm: gl.getAttribLocation(prog, "aNorm"),
+    uMVP: gl.getUniformLocation(prog, "uMVP"),
+    uNormMat: gl.getUniformLocation(prog, "uNormMat"),
+    uColor: gl.getUniformLocation(prog, "uColor"),
+    uWire: gl.getUniformLocation(prog, "uWire")
+  };
+  gl.enable(gl.DEPTH_TEST);
+  return true;
+}
+var glOK = initGL();
+if(!glOK){
+  setStatus(viewerStatus, "err",
+    "WebGL is not available in this browser, so the 3D viewer cannot draw. " +
+    "You can still fit a head and download the <code>.obj</code> file.");
+}
+
+/* --- OBJ parsing --- */
+function parseOBJ(text){
+  var verts = [], norms = [], faces = [], faceNorms = [];
+  var lines = text.split(/\r?\n/);
+  for(var i = 0; i < lines.length; i++){
+    var line = lines[i].trim();
+    if(!line || line[0] === "#") continue;
+    var parts = line.split(/\s+/);
+    if(parts[0] === "v" && parts.length >= 4){
+      verts.push(parseFloat(parts[1]), parseFloat(parts[2]), parseFloat(parts[3]));
+    }else if(parts[0] === "vn" && parts.length >= 4){
+      norms.push(parseFloat(parts[1]), parseFloat(parts[2]), parseFloat(parts[3]));
+    }else if(parts[0] === "f" && parts.length >= 4){
+      var idx = [], nidx = [];
+      for(var j = 1; j < parts.length; j++){
+        var seg = parts[j].split("/");
+        var vi = parseInt(seg[0], 10);
+        if(vi < 0) vi = verts.length/3 + vi + 1;
+        idx.push(vi - 1);
+        var ni = seg.length >= 3 && seg[2] !== "" ? parseInt(seg[2], 10) : 0;
+        if(ni < 0) ni = norms.length/3 + ni + 1;
+        nidx.push(ni - 1);
+      }
+      for(var k = 1; k + 1 < idx.length; k++){ /* fan triangulation */
+        faces.push(idx[0], idx[k], idx[k+1]);
+        faceNorms.push(nidx[0], nidx[k], nidx[k+1]);
+      }
+    }
+  }
+  return { verts:verts, norms:norms, faces:faces, faceNorms:faceNorms };
+}
+
+function buildGLMesh(parsed){
+  var vCount = parsed.verts.length / 3;
+  if(vCount === 0 || parsed.faces.length === 0) throw new Error("empty mesh");
+  /* centre + scale to unit radius */
+  var min=[Infinity,Infinity,Infinity], max=[-Infinity,-Infinity,-Infinity];
+  for(var i = 0; i < vCount; i++){
+    for(var a = 0; a < 3; a++){
+      var val = parsed.verts[i*3+a];
+      if(val < min[a]) min[a] = val;
+      if(val > max[a]) max[a] = val;
+    }
+  }
+  var centre = [(min[0]+max[0])/2, (min[1]+max[1])/2, (min[2]+max[2])/2];
+  var radius = 0;
+  for(var i2 = 0; i2 < vCount; i2++){
+    var dx=parsed.verts[i2*3]-centre[0], dy=parsed.verts[i2*3+1]-centre[1], dz=parsed.verts[i2*3+2]-centre[2];
+    var r = Math.sqrt(dx*dx+dy*dy+dz*dz);
+    if(r > radius) radius = r;
+  }
+  if(!radius || !isFinite(radius)) radius = 1;
+  var pos = new Float32Array(vCount * 3);
+  for(var i3 = 0; i3 < vCount * 3; i3++){
+    pos[i3] = (parsed.verts[i3] - centre[i3 % 3]) / radius;
+  }
+  /* normals: use file normals when complete, else smooth-compute */
+  var norm = new Float32Array(vCount * 3);
+  var hasFileNorms = parsed.norms.length >= 3 &&
+    parsed.faceNorms.every(function(n){ return n >= 0; });
+  if(hasFileNorms){
+    for(var f = 0; f < parsed.faces.length; f++){
+      var vi = parsed.faces[f], ni = parsed.faceNorms[f];
+      norm[vi*3]   = parsed.norms[ni*3];
+      norm[vi*3+1] = parsed.norms[ni*3+1];
+      norm[vi*3+2] = parsed.norms[ni*3+2];
+    }
+  }else{
+    for(var f2 = 0; f2 < parsed.faces.length; f2 += 3){
+      var aI=parsed.faces[f2], bI=parsed.faces[f2+1], cI=parsed.faces[f2+2];
+      var ax=pos[aI*3], ay=pos[aI*3+1], az=pos[aI*3+2];
+      var ux=pos[bI*3]-ax, uy=pos[bI*3+1]-ay, uz=pos[bI*3+2]-az;
+      var vx=pos[cI*3]-ax, vy=pos[cI*3+1]-ay, vz=pos[cI*3+2]-az;
+      var nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
+      [aI,bI,cI].forEach(function(id){
+        norm[id*3]+=nx; norm[id*3+1]+=ny; norm[id*3+2]+=nz;
+      });
+    }
+  }
+  for(var i4 = 0; i4 < vCount; i4++){
+    var len = Math.sqrt(norm[i4*3]*norm[i4*3] + norm[i4*3+1]*norm[i4*3+1] + norm[i4*3+2]*norm[i4*3+2]);
+    if(len > 0){ norm[i4*3]/=len; norm[i4*3+1]/=len; norm[i4*3+2]/=len; }
+    else norm[i4*3+2] = 1;
+  }
+  /* unique edges for wireframe */
+  var edgeSet = {}, edges = [];
+  for(var f3 = 0; f3 < parsed.faces.length; f3 += 3){
+    var tri = [parsed.faces[f3], parsed.faces[f3+1], parsed.faces[f3+2]];
+    for(var e = 0; e < 3; e++){
+      var p = tri[e], q = tri[(e+1)%3];
+      var key = p < q ? p + "_" + q : q + "_" + p;
+      if(!edgeSet[key]){ edgeSet[key] = 1; edges.push(p, q); }
+    }
+  }
+  var useUint = vCount > 65535;
+  if(useUint && gl && !gl.getExtension("OES_element_index_uint")) useUint = false;
+  function buffer(target, data, dynamic){
+    var b = gl.createBuffer();
+    gl.bindBuffer(target, b);
+    gl.bufferData(target, data, dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
+    return b;
+  }
+  var mesh = { vCount:vCount, fCount:parsed.faces.length/3, useUint:useUint,
+    pos:pos, norm:norm, faces:new Uint32Array(parsed.faces), edges:new Uint32Array(edges),
+    centre:centre, radius:radius };
+  if(glOK){
+    if(glMesh){
+      [glMesh.posBuf, glMesh.normBuf, glMesh.idxBuf, glMesh.edgeBuf].forEach(function(b){
+        if(b) gl.deleteBuffer(b);
+      });
+    }
+    mesh.posBuf = buffer(gl.ARRAY_BUFFER, pos, true);
+    mesh.normBuf = buffer(gl.ARRAY_BUFFER, norm, true);
+    mesh.idxBuf = buffer(gl.ELEMENT_ARRAY_BUFFER,
+      useUint ? new Uint32Array(parsed.faces) : new Uint16Array(parsed.faces));
+    mesh.idxCount = parsed.faces.length;
+    mesh.edgeBuf = buffer(gl.ELEMENT_ARRAY_BUFFER,
+      useUint ? new Uint32Array(edges) : new Uint16Array(edges));
+    mesh.edgeCount = edges.length;
+  }
+  return mesh;
+}
+
+/* --- matrices --- */
+function perspective(fovy, aspect, near, far){
+  var f = 1 / Math.tan(fovy/2), nf = 1/(near-far);
+  return [f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0];
+}
+function multiply(a, b){
+  var out = new Array(16);
+  for(var c = 0; c < 4; c++) for(var r = 0; r < 4; r++){
+    out[c*4+r] = a[r]*b[c*4] + a[4+r]*b[c*4+1] + a[8+r]*b[c*4+2] + a[12+r]*b[c*4+3];
+  }
+  return out;
+}
+function rotX(a){ var c=Math.cos(a), s=Math.sin(a);
+  return [1,0,0,0, 0,c,s,0, 0,-s,c,0, 0,0,0,1]; }
+function rotY(a){ var c=Math.cos(a), s=Math.sin(a);
+  return [c,0,-s,0, 0,1,0,0, s,0,c,0, 0,0,0,1]; }
+function translateZ(z){ return [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,z,1]; }
+
+function resizeCanvas(){
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  var w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+  if(canvas.width !== w || canvas.height !== h){ canvas.width = w; canvas.height = h; }
+}
+function draw(){
+  if(!glOK || !glMesh) return;
+  if(typeof updateAnimationBuffers === "function") updateAnimationBuffers();
+  resizeCanvas();
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  var aspect = canvas.width / Math.max(1, canvas.height);
+  var model = multiply(rotX(view.rotX), rotY(view.rotY));
+  var mvp = multiply(perspective(0.72, aspect, 0.1, 20),
+                     multiply(translateZ(-view.dist), model));
+  gl.uniformMatrix4fv(loc.uMVP, false, mvp);
+  gl.uniformMatrix3fv(loc.uNormMat, false, [
+    model[0], model[1], model[2],
+    model[4], model[5], model[6],
+    model[8], model[9], model[10]
+  ]);
+  gl.bindBuffer(gl.ARRAY_BUFFER, glMesh.posBuf);
+  gl.enableVertexAttribArray(loc.aPos);
+  gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, glMesh.normBuf);
+  gl.enableVertexAttribArray(loc.aNorm);
+  gl.vertexAttribPointer(loc.aNorm, 3, gl.FLOAT, false, 0, 0);
+  var type = glMesh.useUint ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
+  if(view.wire){
+    gl.uniform1f(loc.uWire, 1);
+    gl.uniform3f(loc.uColor, 0.45, 0.85, 0.88);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, glMesh.edgeBuf);
+    gl.drawElements(gl.LINES, glMesh.edgeCount, type, 0);
+  }else{
+    gl.uniform1f(loc.uWire, 0);
+    if(currentIsDemo) gl.uniform3f(loc.uColor, 0.62, 0.70, 0.76);
+    else gl.uniform3f(loc.uColor, 0.85, 0.66, 0.55);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, glMesh.idxBuf);
+    gl.drawElements(gl.TRIANGLES, glMesh.idxCount, type, 0);
+  }
+}
+var lastT = 0;
+function loop(t){
+  requestAnimationFrame(loop);
+  var dt = Math.min(50, t - lastT); lastT = t;
+  if(view.spin && !view.dragging) view.rotY += dt * 0.00045;
+  draw();
+}
+requestAnimationFrame(loop);
+window.addEventListener("resize", draw);
+
+/* --- touch / mouse controls --- */
+var pointers = {}, pinchDist = 0;
+canvas.addEventListener("pointerdown", function(e){
+  canvas.setPointerCapture(e.pointerId);
+  pointers[e.pointerId] = { x:e.clientX, y:e.clientY };
+  view.dragging = true;
+});
+canvas.addEventListener("pointermove", function(e){
+  var p = pointers[e.pointerId];
+  if(!p) return;
+  var ids = Object.keys(pointers);
+  if(ids.length === 2){
+    pointers[e.pointerId] = { x:e.clientX, y:e.clientY };
+    var a = pointers[ids[0]], b = pointers[ids[1]];
+    var d = Math.hypot(a.x-b.x, a.y-b.y);
+    if(pinchDist > 0 && d > 0){
+      view.dist = Math.max(1.7, Math.min(7, view.dist * pinchDist / d));
+    }
+    pinchDist = d;
+    return;
+  }
+  view.rotY += (e.clientX - p.x) * 0.008;
+  view.rotX += (e.clientY - p.y) * 0.008;
+  view.rotX = Math.max(-1.35, Math.min(1.35, view.rotX));
+  pointers[e.pointerId] = { x:e.clientX, y:e.clientY };
+});
+function endPointer(e){
+  delete pointers[e.pointerId];
+  if(Object.keys(pointers).length < 2) pinchDist = 0;
+  if(Object.keys(pointers).length === 0) view.dragging = false;
+}
+canvas.addEventListener("pointerup", endPointer);
+canvas.addEventListener("pointercancel", endPointer);
+canvas.addEventListener("wheel", function(e){
+  e.preventDefault();
+  view.dist = Math.max(1.7, Math.min(7, view.dist * (e.deltaY > 0 ? 1.09 : 0.92)));
+}, { passive:false });
+
+spinBtn.addEventListener("click", function(){
+  view.spin = !view.spin;
+  spinBtn.setAttribute("aria-pressed", String(view.spin));
+});
+wireBtn.addEventListener("click", function(){
+  view.wire = !view.wire;
+  wireBtn.setAttribute("aria-pressed", String(view.wire));
+});
+$("resetViewBtn").addEventListener("click", function(){
+  view.rotX = -0.08; view.rotY = 0.5; view.dist = 3.7;
+});
+
+/* --- demo placeholder mesh (procedural, explicitly NOT GNM) --- */
+function demoObjText(){
+  var lat = 36, lon = 48, verts = [], faces = [];
+  for(var i = 0; i <= lat; i++){
+    var theta = Math.PI * i / lat;           /* 0 top .. PI bottom */
+    for(var j = 0; j < lon; j++){
+      var phi = 2 * Math.PI * j / lon;
+      var x = Math.sin(theta) * Math.sin(phi);
+      var y = Math.cos(theta);
+      var z = Math.sin(theta) * Math.cos(phi);
+      /* head-ish shaping: taller, narrower jaw, slight nose bump */
+      var jaw = y < -0.15 ? 1 - (-y - 0.15) * 0.38 : 1;
+      x *= 0.82 * jaw;
+      z *= 0.92 * (y < -0.15 ? 1 - (-y - 0.15) * 0.22 : 1);
+      y *= 1.18;
+      var nose = Math.exp(-(Math.pow(x/0.13,2) + Math.pow((y+0.02)/0.20,2))) * 0.11;
+      if(z > 0) z += nose;
+      var brow = Math.exp(-(Math.pow((Math.abs(x)-0.30)/0.16,2) + Math.pow((y-0.28)/0.14,2))) * 0.035;
+      if(z > 0) z -= brow; /* shallow eye sockets */
+      verts.push(x.toFixed(5) + " " + y.toFixed(5) + " " + z.toFixed(5));
+    }
+  }
+  for(var i2 = 0; i2 < lat; i2++){
+    for(var j2 = 0; j2 < lon; j2++){
+      var a = i2*lon + j2 + 1;
+      var b = i2*lon + ((j2+1) % lon) + 1;
+      var c = (i2+1)*lon + j2 + 1;
+      var d = (i2+1)*lon + ((j2+1) % lon) + 1;
+      faces.push(a + " " + c + " " + b);
+      faces.push(b + " " + c + " " + d);
+    }
+  }
+  return "# Demo placeholder mesh generated in the browser.\n" +
+         "# This is NOT a GNM result.\n" +
+         verts.map(function(v){ return "v " + v; }).join("\n") + "\n" +
+         faces.map(function(f){ return "f " + f; }).join("\n") + "\n";
+}
+
+/* --- load a mesh into the viewer --- */
+function fmt(n){ return (typeof n === "number" && isFinite(n)) ? n.toLocaleString("en-US") : "–"; }
+function loadMesh(objText, isDemo, params){
+  if(typeof clearAnimation === "function") clearAnimation();
+  var parsed = parseOBJ(objText);
+  glMesh = buildGLMesh(parsed);
+  currentObjText = objText;
+  currentIsDemo = isDemo;
+  currentParams = null;
+  if(isDemo){
+    meshBadge.textContent = "Demo placeholder — NOT a GNM result";
+    meshBadge.classList.remove("gnm");
+    $("downloadParamsBtn").disabled = true;
+    statsEl.hidden = true;
+    clearStatus(viewerStatus);
+  }else{
+    meshBadge.textContent = "GNM fitted head";
+    meshBadge.classList.add("gnm");
+    var p = {};
+    Object.keys(params || {}).forEach(function(k){ if(k !== "obj") p[k] = params[k]; });
+    currentParams = p;
+    if(Array.isArray(params.identity) && params.identity.length &&
+       typeof setLockedIdentity === "function"){
+      setLockedIdentity(params.identity, "from your fitted photo");
+    }
+    $("downloadParamsBtn").disabled = false;
+    $("statVerts").textContent = fmt(params.vertex_count != null ? params.vertex_count : glMesh.vCount);
+    $("statFaces").textContent = fmt(params.face_count != null ? params.face_count : glMesh.fCount);
+    $("statIdentity").textContent = fmt(Array.isArray(params.identity) ? params.identity.length : null);
+    $("statExpression").textContent = fmt(Array.isArray(params.expression) ? params.expression.length : null);
+    statsEl.hidden = false;
+    setStatus(viewerStatus, "ok",
+      "Fitted by your GNM backend: " + fmt(glMesh.vCount) + " vertices, " + fmt(glMesh.fCount) +
+      " faces" +
+      (Array.isArray(params.identity) ? ", " + params.identity.length + " identity values" : "") +
+      (Array.isArray(params.expression) ? ", " + params.expression.length + " expression values" : "") +
+      ". Download the mesh and parameters below.");
+  }
+  view.rotX = -0.08; view.rotY = 0.5; view.dist = 3.7;
+  draw();
+}
+$("demoBtn").addEventListener("click", function(){
+  loadMesh(demoObjText(), true, null);
+  setStatus(viewerStatus, "info",
+    "Demo placeholder loaded. This grey head shape is generated in your browser just to test " +
+    "the viewer — it is <strong>not</strong> a GNM result and does not come from any photo.");
+});
+
+/* --- downloads --- */
+function download(filename, text, type){
+  var blob = new Blob([text], { type:type });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+}
+$("downloadObjBtn").addEventListener("click", function(){
+  if(typeof animatedObjText === "function"){
+    var live = animatedObjText();
+    if(live){
+      download(live.filename, live.text, "text/plain");
+      return;
+    }
+  }
+  if(!currentObjText) return;
+  download(currentIsDemo ? "demo-placeholder-not-gnm.obj" : "gnm-head.obj",
+           currentObjText, "text/plain");
+});
+$("downloadParamsBtn").addEventListener("click", function(){
+  if(!currentParams) return;
+  download("gnm-parameters.json", JSON.stringify(currentParams, null, 2), "application/json");
+});
+
+/* ================= live GNM animation =================
+   True GNM movement capture, honestly slow: each camera frame is POSTed to
+   /api/gnm/track-frame on the user's own backend, which runs GNM Prediction
+   (Python-only, ~0.3-0.5 fps on CPU). Between backend frames the mesh is
+   interpolated in the render loop so movement morphs instead of jumping. */
+var trackUrlDisplay = $("trackUrlDisplay"), liveStatus = $("liveStatus");
+var startLiveBtn = $("startLiveBtn"), stopLiveBtn = $("stopLiveBtn");
+var identityLockChk = $("identityLockChk"), smoothingChk = $("smoothingChk");
+var identityLockInfo = $("identityLockInfo"), simulateBtn = $("simulateBtn");
+var recordBtn = $("recordBtn"), liveStats = $("liveStats");
+
+var lockedIdentity = null;
+var anim = null; /* interpolation state between previous and latest frame */
+var live = { running:false, session:0, abort:null, frames:0,
+             lastFrameAt:0, needTopology:true, faces:null };
+var sim = { running:false, timer:null, t:0, base:null, faces:null, frames:0 };
+
+function deriveTrackUrl(){
+  var v = (backendUrl.value || "").trim() || "/api/gnm/fit";
+  if(/\/api\/gnm\/track-frame\/?$/.test(v)) return v.replace(/\/$/, "");
+  if(/\/api\/gnm\/fit\/?$/.test(v)) return v.replace(/\/api\/gnm\/fit\/?$/, "/api/gnm/track-frame");
+  return v.replace(/\/+$/, "") + "/api/gnm/track-frame";
+}
+function updateTrackUrlDisplay(){ trackUrlDisplay.textContent = deriveTrackUrl(); }
+updateTrackUrlDisplay();
+
+function setLockedIdentity(identity, source){
+  if(!Array.isArray(identity) || !identity.length) return;
+  if(identityLockChk.checked){
+    lockedIdentity = identity.slice();
+    identityLockInfo.textContent = "Identity locked (" + identity.length +
+      " values, " + source + "). It is sent with every live frame so only " +
+      "expression and pose move.";
+  }else{
+    identityLockInfo.textContent = "Identity lock is off — head shape is " +
+      "re-fitted on every frame and may drift.";
+  }
+}
+identityLockChk.addEventListener("change", function(){
+  if(!identityLockChk.checked){
+    lockedIdentity = null;
+    identityLockInfo.textContent = "Identity lock cleared — head shape will be " +
+      "re-fitted on every frame and may drift.";
+  }else if(currentParams && Array.isArray(currentParams.identity)){
+    setLockedIdentity(currentParams.identity, "from the latest result");
+  }else{
+    identityLockInfo.textContent = "Identity will lock from the first live frame.";
+  }
+});
+identityLockInfo.textContent = "No identity locked yet — the first live frame " +
+  "(or a fitted photo above) will set it.";
+smoothingChk.addEventListener("change", function(){
+  if(anim) anim.appliedT = -1; /* force re-upload at the new setting */
+});
+
+/* --- mesh interpolation --- */
+function computeNormals(pos, faces){
+  var norm = new Float32Array(pos.length);
+  for(var f = 0; f < faces.length; f += 3){
+    var aI=faces[f], bI=faces[f+1], cI=faces[f+2];
+    var ax=pos[aI*3], ay=pos[aI*3+1], az=pos[aI*3+2];
+    var ux=pos[bI*3]-ax, uy=pos[bI*3+1]-ay, uz=pos[bI*3+2]-az;
+    var vx=pos[cI*3]-ax, vy=pos[cI*3+1]-ay, vz=pos[cI*3+2]-az;
+    var nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
+    norm[aI*3]+=nx; norm[aI*3+1]+=ny; norm[aI*3+2]+=nz;
+    norm[bI*3]+=nx; norm[bI*3+1]+=ny; norm[bI*3+2]+=nz;
+    norm[cI*3]+=nx; norm[cI*3+1]+=ny; norm[cI*3+2]+=nz;
+  }
+  for(var i = 0; i < pos.length; i += 3){
+    var len = Math.sqrt(norm[i]*norm[i] + norm[i+1]*norm[i+1] + norm[i+2]*norm[i+2]);
+    if(len > 0){ norm[i]/=len; norm[i+1]/=len; norm[i+2]/=len; }
+    else norm[i+2] = 1;
+  }
+  return norm;
+}
+function normalizeRaw(raw, centre, radius){
+  var out = new Float32Array(raw.length);
+  for(var i = 0; i < raw.length; i++){
+    out[i] = (raw[i] - centre[i % 3]) / radius;
+  }
+  return out;
+}
+function animT(now){
+  if(!anim) return 1;
+  if(!smoothingChk.checked || anim.duration <= 0) return 1;
+  var t = (now - anim.start) / anim.duration;
+  return t < 0 ? 0 : (t > 1 ? 1 : t);
+}
+function lerpInto(prev, curr, t, out){
+  for(var i = 0; i < curr.length; i++) out[i] = prev[i] + (curr[i] - prev[i]) * t;
+  return out;
+}
+function snapshotAnim(){
+  if(!anim) return null;
+  var t = animT(performance.now());
+  return {
+    pos: lerpInto(anim.prevPos, anim.currPos, t, new Float32Array(anim.currPos.length)),
+    norm: lerpInto(anim.prevNorm, anim.currNorm, t, new Float32Array(anim.currNorm.length)),
+    raw: lerpInto(anim.prevRaw, anim.currRaw, t, new Float32Array(anim.currRaw.length))
+  };
+}
+function setAnimFrame(raw, faces, isDemo, intervalMs){
+  var vCount = raw.length / 3;
+  /* Topology is only sent on the first frame of a session, so rebuild then;
+     also rebuild when switching between simulation and live GNM so the
+     centring/scale always matches the incoming vertices. */
+  var needNewMesh = !glMesh || glMesh.vCount !== vCount || !anim || !!faces ||
+    anim.isDemo !== isDemo;
+  var prevPos, prevNorm, prevRaw, centre, radius, useFaces;
+  if(needNewMesh){
+    if(!faces) throw new Error("No mesh topology available for this frame.");
+    glMesh = buildGLMesh({ verts:Array.prototype.slice.call(raw), norms:[],
+      faces:Array.prototype.slice.call(faces), faceNorms:[] });
+    centre = glMesh.centre; radius = glMesh.radius; useFaces = glMesh.faces;
+    prevPos = new Float32Array(glMesh.pos);
+    prevNorm = new Float32Array(glMesh.norm);
+    prevRaw = new Float32Array(raw);
+  }else{
+    var snap = snapshotAnim();
+    centre = anim.centre; radius = anim.radius;
+    useFaces = faces || anim.faces;
+    prevPos = snap.pos; prevNorm = snap.norm; prevRaw = snap.raw;
+  }
+  var currPos = normalizeRaw(raw, centre, radius);
+  anim = {
+    prevPos:prevPos, currPos:currPos,
+    prevNorm:prevNorm, currNorm:computeNormals(currPos, useFaces),
+    prevRaw:prevRaw, currRaw:new Float32Array(raw),
+    faces:useFaces, centre:centre, radius:radius, isDemo:isDemo,
+    start:performance.now(),
+    duration: smoothingChk.checked ?
+      Math.max(350, Math.min(7000, intervalMs || 2800)) : 0,
+    appliedT:-1,
+    interpPos:new Float32Array(currPos.length),
+    interpNorm:new Float32Array(currPos.length)
+  };
+  currentIsDemo = isDemo;
+  if(isDemo){
+    meshBadge.textContent = "Simulated animation — demo, not GNM, not camera tracking";
+    meshBadge.classList.remove("gnm");
+  }else{
+    meshBadge.textContent = "Live GNM animation — fitted by your backend";
+    meshBadge.classList.add("gnm");
+  }
+  updateAnimationBuffers();
+}
+function updateAnimationBuffers(){
+  if(!anim || !glOK || !glMesh) return;
+  var t = animT(performance.now());
+  if(t === anim.appliedT) return;
+  lerpInto(anim.prevPos, anim.currPos, t, anim.interpPos);
+  lerpInto(anim.prevNorm, anim.currNorm, t, anim.interpNorm);
+  gl.bindBuffer(gl.ARRAY_BUFFER, glMesh.posBuf);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, anim.interpPos);
+  gl.bindBuffer(gl.ARRAY_BUFFER, glMesh.normBuf);
+  gl.bufferSubData(gl.ARRAY_BUFFER, 0, anim.interpNorm);
+  anim.appliedT = t;
+}
+function clearAnimation(){
+  anim = null;
+  if(sim && sim.running) stopSimulation(true);
+}
+function animatedObjText(){
+  if(!anim) return null;
+  var snap = snapshotAnim();
+  var lines = [anim.isDemo ?
+    "# Simulated demo frame generated in the browser. NOT a GNM result." :
+    "# Live GNM animation frame from your backend (interpolated position)."];
+  for(var i = 0; i < snap.raw.length; i += 3){
+    lines.push("v " + snap.raw[i].toFixed(6) + " " + snap.raw[i+1].toFixed(6) +
+               " " + snap.raw[i+2].toFixed(6));
+  }
+  for(var f = 0; f < anim.faces.length; f += 3){
+    lines.push("f " + (anim.faces[f]+1) + " " + (anim.faces[f+1]+1) +
+               " " + (anim.faces[f+2]+1));
+  }
+  return { text:lines.join("\n") + "\n",
+    filename: anim.isDemo ? "simulated-demo-frame-not-gnm.obj" : "gnm-live-frame.obj" };
+}
+
+/* --- base64 typed-array decoding --- */
+function b64ToFloat32(b64){
+  var bin = atob(b64), bytes = new Uint8Array(bin.length);
+  for(var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Float32Array(bytes.buffer, 0, Math.floor(bytes.length / 4));
+}
+function b64ToUint32(b64){
+  var bin = atob(b64), bytes = new Uint8Array(bin.length);
+  for(var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Uint32Array(bytes.buffer, 0, Math.floor(bytes.length / 4));
+}
+
+/* --- live session --- */
+function setLiveStats(fps, ms, frames, state){
+  liveStats.hidden = false;
+  $("statFps").textContent = fps == null ? "–" : fps.toFixed(2);
+  $("statMs").textContent = ms == null ? "–" : Math.round(ms).toLocaleString("en-US");
+  $("statFrames").textContent = frames;
+  $("statState").textContent = state;
+}
+function captureLiveFrameBlob(){
+  return new Promise(function(resolve, reject){
+    if(!stream || !video.videoWidth){ reject(new Error("camera not ready")); return; }
+    var scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+    var c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(video.videoWidth * scale));
+    c.height = Math.max(1, Math.round(video.videoHeight * scale));
+    c.getContext("2d").drawImage(video, 0, 0, c.width, c.height);
+    c.toBlob(function(blob){
+      if(blob) resolve(blob); else reject(new Error("could not encode frame"));
+    }, "image/jpeg", 0.8);
+  });
+}
+function liveStep(session){
+  if(!live.running || session !== live.session) return;
+  captureLiveFrameBlob().then(function(blob){
+    if(!live.running || session !== live.session) return null;
+    var form = new FormData();
+    form.append("image", blob, "frame.jpg");
+    if(identityLockChk.checked && lockedIdentity){
+      form.append("identity", JSON.stringify(lockedIdentity));
+    }
+    form.append("include_topology", live.needTopology ? "1" : "0");
+    live.abort = ("AbortController" in window) ? new AbortController() : null;
+    var sentAt = performance.now();
+    return fetch(deriveTrackUrl(), { method:"POST", body:form,
+        signal: live.abort ? live.abort.signal : undefined })
+      .then(function(res){
+        return res.text().then(function(text){
+          var data = null;
+          try{ data = JSON.parse(text); }catch(e){}
+          if(!res.ok){
+            throw { http:true, status:res.status,
+              detail:(data && (data.detail || data.error || data.message)) ||
+                     (text ? text.slice(0, 300) : "") };
+          }
+          if(!data || typeof data.vertices_b64 !== "string" || !data.vertices_b64){
+            throw { http:true, status:res.status,
+              detail:"The backend replied, but the JSON had no \"vertices_b64\". " +
+                     "Check server.py's /api/gnm/track-frame response format." };
+          }
+          data._roundTripMs = performance.now() - sentAt;
+          return data;
+        });
+      });
+  }).then(function(data){
+    if(!data || !live.running || session !== live.session) return;
+    var raw = b64ToFloat32(data.vertices_b64);
+    var faces = (typeof data.faces_b64 === "string" && data.faces_b64) ?
+      b64ToUint32(data.faces_b64) : null;
+    if(live.needTopology && !faces){
+      throw { http:true, status:200,
+        detail:"First live frame came back without mesh topology (\"faces_b64\"). " +
+               "Check server.py honours include_topology=1." };
+    }
+    if(faces) live.faces = faces;
+    live.needTopology = false;
+    var now = performance.now();
+    var interval = live.lastFrameAt ? now - live.lastFrameAt :
+      (typeof data.elapsed_ms === "number" ? data.elapsed_ms : 2800);
+    live.lastFrameAt = now;
+    live.frames++;
+    setAnimFrame(raw, faces || live.faces, false, interval);
+    if(identityLockChk.checked && !lockedIdentity &&
+       Array.isArray(data.identity)){
+      setLockedIdentity(data.identity, "from the first live frame");
+    }
+    currentParams = {
+      source:"live GNM animation frame", frame:live.frames,
+      identity:data.identity, expression:data.expression,
+      rotations:data.rotations, translation:data.translation,
+      elapsed_ms:data.elapsed_ms, identity_locked:data.identity_locked,
+      vertex_count:data.vertex_count, face_count:data.face_count
+    };
+    $("downloadParamsBtn").disabled = false;
+    $("statVerts").textContent = fmt(data.vertex_count != null ? data.vertex_count : raw.length/3);
+    $("statFaces").textContent = fmt(data.face_count != null ? data.face_count :
+      (live.faces ? live.faces.length/3 : null));
+    $("statIdentity").textContent = fmt(Array.isArray(data.identity) ? data.identity.length : null);
+    $("statExpression").textContent = fmt(Array.isArray(data.expression) ? data.expression.length : null);
+    statsEl.hidden = false;
+    var ms = typeof data.elapsed_ms === "number" ? data.elapsed_ms : data._roundTripMs;
+    setLiveStats(interval > 0 ? 1000/interval : null, ms, live.frames, "Live");
+    setStatus(liveStatus, "info",
+      "<span class=\"live-dot\" aria-hidden=\"true\"></span><strong>Live.</strong> Frame " +
+      live.frames + " fitted in " + Math.round(ms).toLocaleString("en-US") +
+      " ms. Move slowly and hold each expression — the next frame is already on its way. " +
+      "The parameters download and .obj download now reflect this frame.");
+    setTimeout(function(){ liveStep(session); }, 0);
+  }).catch(function(err){
+    if(!live.running || session !== live.session) return;
+    if(err && err.name === "AbortError") return;
+    if(err && err.http && err.status === 422){
+      setLiveStats(null, null, live.frames, "Face lost");
+      setStatus(liveStatus, "info",
+        "<span class=\"live-dot\" aria-hidden=\"true\"></span><strong>Face lost</strong> — " +
+        "keep your whole face in frame, front-on, in good light. Still trying…");
+      setTimeout(function(){ liveStep(session); }, 350);
+      return;
+    }
+    if(err && err.http){
+      setStatus(liveStatus, "err",
+        "<strong>Backend error (HTTP " + esc(err.status) + ").</strong> " +
+        esc(typeof err.detail === "string" ? err.detail : JSON.stringify(err.detail || "")) +
+        "<p style=\"margin:8px 0 0\">Live animation stopped. The backend terminal " +
+        "usually shows the full error.</p>");
+      stopLive(false);
+      return;
+    }
+    if(err && /camera not ready|could not encode/.test(err.message || "")){
+      setTimeout(function(){ liveStep(session); }, 300);
+      return;
+    }
+    setStatus(liveStatus, "err", networkChecklist() +
+      "<p style=\"margin:8px 0 0\">Live animation stopped.</p>");
+    stopLive(false);
+  });
+}
+function stopLive(showStatus){
+  live.running = false;
+  live.session++;
+  if(live.abort){ try{ live.abort.abort(); }catch(e){} live.abort = null; }
+  startLiveBtn.hidden = false;
+  stopLiveBtn.hidden = true;
+  if(!liveStats.hidden) $("statState").textContent = "Stopped";
+  if(showStatus){
+    setStatus(liveStatus, "info",
+      "Live animation stopped after " + live.frames + " frame" +
+      (live.frames === 1 ? "" : "s") + ". The last fitted head stays in the viewer; " +
+      "the .obj and parameters downloads reflect that frame.");
+  }
+}
+function beginLive(){
+  live.running = true;
+  live.session++;
+  live.frames = 0;
+  live.lastFrameAt = 0;
+  live.needTopology = true;
+  live.faces = null;
+  startLiveBtn.hidden = true;
+  stopLiveBtn.hidden = false;
+  setLiveStats(null, null, 0, "Live");
+  setStatus(liveStatus, "info",
+    "<span class=\"spinner\" aria-hidden=\"true\"></span>Sending your first frame to " +
+    "<code>" + esc(deriveTrackUrl()) + "</code> — expect a few seconds per frame " +
+    "(longer on the backend's first-ever run, which downloads the GNM checkpoints). " +
+    "Keep your face in the oval and move slowly.");
+  liveStep(live.session);
+}
+startLiveBtn.addEventListener("click", function(){
+  if(sim.running) stopSimulation(true);
+  if(stream && video.videoWidth){ beginLive(); return; }
+  if(!window.isSecureContext || !navigator.mediaDevices ||
+     !navigator.mediaDevices.getUserMedia){
+    setStatus(liveStatus, "err",
+      "<strong>Live mode needs the live camera</strong>, which browsers only allow on a " +
+      "secure page (<code>https://</code> or <code>localhost</code>). The phone camera-app " +
+      "picker can take single photos but cannot stream frames, so it cannot drive live " +
+      "animation. Open this page over HTTPS or from <code>localhost</code>, or use the " +
+      "simulation below to preview how live mode behaves.");
+    return;
+  }
+  setStatus(liveStatus, "info",
+    "<span class=\"spinner\" aria-hidden=\"true\"></span>Starting the camera first…");
+  startCamera().then(function(){ beginLive(); }).catch(function(){
+    setStatus(liveStatus, "err",
+      "<strong>Could not start the camera</strong>, so live animation cannot begin. " +
+      "Check camera permission in your browser settings — details are under step 1.");
+  });
+});
+stopLiveBtn.addEventListener("click", function(){ stopLive(true); });
+
+/* --- simulated animation (demo only, through the same smoothing path) --- */
+function simFrame(){
+  sim.t += 0.9;
+  var yaw = 0.55 * Math.sin(sim.t * 0.7);
+  var pitch = 0.28 * Math.sin(sim.t * 1.1 + 1);
+  var jaw = Math.max(0, Math.sin(sim.t * 1.7));
+  var cy = Math.cos(yaw), sy = Math.sin(yaw);
+  var cx = Math.cos(pitch), sx = Math.sin(pitch);
+  var raw = new Float32Array(sim.base.length);
+  for(var i = 0; i < sim.base.length; i += 3){
+    var x = sim.base[i], y = sim.base[i+1], z = sim.base[i+2];
+    if(y < -0.2){ y -= jaw * 0.16 * (-y - 0.2); z -= jaw * 0.05 * (-y - 0.2); }
+    var y1 = y * cx - z * sx, z1 = y * sx + z * cx;      /* nod */
+    var x2 = x * cy + z1 * sy, z2 = -x * sy + z1 * cy;    /* turn */
+    raw[i] = x2; raw[i+1] = y1; raw[i+2] = z2;
+  }
+  sim.frames++;
+  setAnimFrame(raw, sim.frames === 1 ? sim.faces : null, true, 900);
+  setLiveStats(1000/900, 900, sim.frames, "Simulated");
+}
+function stopSimulation(silent){
+  sim.running = false;
+  if(sim.timer){ clearInterval(sim.timer); sim.timer = null; }
+  simulateBtn.textContent = "Simulate animation (demo, not GNM)";
+  if(!liveStats.hidden && !live.running) $("statState").textContent = "Stopped";
+  if(!silent){
+    setStatus(liveStatus, "info",
+      "Simulation stopped. That was the placeholder head moving procedurally — " +
+      "not GNM and not your camera.");
+  }
+}
+simulateBtn.addEventListener("click", function(){
+  if(sim.running){ stopSimulation(false); return; }
+  if(live.running) stopLive(false);
+  var parsed = parseOBJ(demoObjText());
+  sim.base = new Float32Array(parsed.verts);
+  sim.faces = new Uint32Array(parsed.faces);
+  sim.t = 0; sim.frames = 0; sim.running = true;
+  currentParams = null;
+  $("downloadParamsBtn").disabled = true;
+  statsEl.hidden = true;
+  simulateBtn.textContent = "Stop simulation";
+  setStatus(liveStatus, "info",
+    "<strong>Simulated animation running.</strong> The placeholder head turns, nods and " +
+    "opens its jaw procedurally, smoothed through the same interpolation path as live " +
+    "mode. This is a demo only — not GNM, not camera tracking, no backend involved. " +
+    "Real live GNM arrives at ~0.3–0.5 fps, slower than this preview.");
+  simFrame();
+  sim.timer = setInterval(simFrame, 900);
+});
+
+/* --- record the viewer as .webm --- */
+var recorder = null, recordChunks = [];
+if(!canvas.captureStream || !window.MediaRecorder){
+  recordBtn.disabled = true;
+  recordBtn.textContent = "Record viewer (unsupported in this browser)";
+}
+recordBtn.addEventListener("click", function(){
+  if(recorder && recorder.state !== "inactive"){ recorder.stop(); return; }
+  var mime = "";
+  ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].forEach(function(m){
+    if(!mime && window.MediaRecorder && MediaRecorder.isTypeSupported &&
+       MediaRecorder.isTypeSupported(m)) mime = m;
+  });
+  try{
+    recorder = new MediaRecorder(canvas.captureStream(30),
+      mime ? { mimeType:mime } : undefined);
+  }catch(e){
+    setStatus(liveStatus, "err",
+      "Recording is not available in this browser (" + esc(e.message || e) + ").");
+    return;
+  }
+  recordChunks = [];
+  recorder.ondataavailable = function(e){
+    if(e.data && e.data.size) recordChunks.push(e.data);
+  };
+  recorder.onstop = function(){
+    recordBtn.textContent = "Record viewer (.webm)";
+    var blob = new Blob(recordChunks, { type:"video/webm" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = "gnm-head-animation.webm";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+    setStatus(liveStatus, "ok",
+      "Recording saved as <code>gnm-head-animation.webm</code> (" +
+      Math.max(1, Math.round(blob.size/1024)) + " KB) — the 3D viewer only, " +
+      "not your camera feed.");
+  };
+  recorder.start(250);
+  recordBtn.textContent = "Stop recording & download";
+  setStatus(liveStatus, "info",
+    "<span class=\"live-dot\" aria-hidden=\"true\"></span>Recording the 3D viewer… " +
+    "tap <strong>Stop recording &amp; download</strong> when you are done.");
+});
+
+/* start with the labelled demo so the viewer is testable immediately */
+loadMesh(demoObjText(), true, null);
+})();
+</script>
+</body>
+</html>
